@@ -1,6 +1,5 @@
 package com.mario.battleship.ui.battlegrounds
 
-import android.util.Log
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -37,7 +36,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mario.battleship.R
 import com.mario.battleship.data.ship.BattleShipMapEasy
@@ -46,7 +44,6 @@ import com.mario.battleship.data.ship.BattleShipMapMedium
 import com.mario.battleship.data.ship.BoatStatus
 import com.mario.battleship.data.ship.IBattleShipMap
 import com.mario.battleship.ui.settings.Difficulty
-import com.mario.battleship.ui.settings.SettingData
 import com.mario.battleship.ui.settings.SettingsData
 import com.mario.battleship.ui.settings.SettingsData.attempts
 import com.mario.battleship.ui.settings.SettingsData.numberBoats
@@ -55,7 +52,6 @@ import com.mario.battleship.ui.theme.errorContainerLightMediumContrast
 import com.mario.battleship.ui.theme.inversePrimaryDarkMediumContrast
 import com.mario.battleship.ui.theme.inversePrimaryLight
 import com.mario.battleship.ui.theme.inverseSurfaceLight
-import com.mario.battleship.ui.theme.onErrorContainerLight
 import com.mario.battleship.ui.theme.scrimLight
 
 @Composable
@@ -138,6 +134,13 @@ fun AutoSquareGrid(
                 globalCoordinates.replaceAll { 0 }
            },
             attempts = attempts,
+            resetGame = {
+                battleShipMap.generateMap()
+                attempts = battleShipMap.attempts
+                globalCoordinates.replaceAll { 0 }
+                victory = false
+                defeat = false
+            },
             onBack = onBack
         ) { updatedList ->
             boatCoordinates = updatedList
@@ -262,8 +265,9 @@ fun Controls(
     boatCoordinates: List<BoatStatus>,
     attempts: Int,
     onBack: () -> Unit,
+    resetGame: () -> Unit,
     mapCoordinates: () -> Unit,
-    updateBoatCoordinates: (List<BoatStatus>) -> Unit
+    updateBoatCoordinates: (List<BoatStatus>) -> Unit,
 ) {
     Column(modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally
@@ -286,9 +290,8 @@ fun Controls(
             Spacer(modifier = Modifier.width(5.dp))
             Button(
                 onClick = {
-                    battleShipMap.generateMap()
                     updateBoatCoordinates(battleShipMap.getBoatCoordinates())
-                    mapCoordinates()
+                    resetGame()
                 }
             ) {
                 Text(
