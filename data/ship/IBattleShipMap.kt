@@ -1,7 +1,6 @@
 package com.mario.battleship.data.ship
 
 import android.util.Log
-import com.mario.battleship.data.ship.BattleShipMapMedium.BoatType
 import com.mario.battleship.ui.battlegrounds.Cell
 import kotlin.random.Random
 
@@ -17,36 +16,9 @@ interface IBattleShipMap {
     fun getBoatCoordinates(): List<BoatStatus>
     fun generateMap()
 
-    fun validateVictory(): Boolean {
-        return (nbBoats - (boatsGenerated + 1) == 0)
-    }
-
-    fun verifyIfBoatIsHit(hitCell: Cell, boatFound: BoatStatus?): Boolean {
-        if (boatFound == null) return false
-
-        val index = boatFound.sunkenCoordinates.indexOfFirst { it.first == hitCell }
-        if (index == -1) return false
-
-        val (cell, _) = boatFound.sunkenCoordinates[index]
-        boatFound.sunkenCoordinates[index] = cell to 1
-
-        boatFound.sunken = boatFound.sunkenCoordinates.all { it.second == 1 }
-
-        return true
-    }
-
     fun isCoordinateSunken(cell: Cell, boats: List<BoatStatus>): Boolean {
         val boat = boats.firstOrNull { it.coordinate.contains(cell) } ?: return false
         return boat.sunkenCoordinates.any { it.first == cell && it.second == 1 }
-    }
-
-    private fun getRandomBoat(): BoatType {
-        val tile = Random.nextInt(1, 4)
-        return when(tile) {
-            1 -> BoatType.HORIZONTAL
-            2 -> BoatType.VERTICAL
-            else -> BoatType.SQUARE
-        }
     }
 
     fun generateBoat(cell: Cell): BoatStatus? {
