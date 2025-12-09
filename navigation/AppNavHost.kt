@@ -8,7 +8,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.mario.battleship.ui.battlegrounds.BattleGroundScreen
 import com.mario.battleship.ui.home.HomeScreen
-import com.mario.battleship.ui.settings.SettingsScreen
 
 @Composable
 fun AppNavHost(
@@ -24,20 +23,13 @@ fun AppNavHost(
         composable(Screen.Home.route) {
             HomeScreen(
                 modifier = modifier,
-                onNavigateToBattles = { navController.navigate(Screen.Battles.route) },
-                onNavigateToSettings = { navController.navigate(Screen.Settings.route) }
+                onNavigateToBattles = { navController.navigate(Screen.Battles.route) }
             )
         }
 
         composable(Screen.Battles.route) {
             BattleGroundScreen(
                 onBack = { navController.popBackStack() }
-            )
-        }
-
-        composable(Screen.Settings.route) {
-            SettingsScreen(
-                onBackButtonClick = { navController.popBackStack() }
             )
         }
     }
