@@ -43,11 +43,9 @@ fun SettingsScreen(
     var errorMessage by remember { mutableStateOf("") }
     var showError by remember { mutableStateOf(false) }
     var attempts by remember { mutableIntStateOf(SettingsData.attempts.value) }
-    var nbBoats by remember { mutableIntStateOf(SettingsData.numberBoats.value) }
     var difficulty by remember { mutableStateOf(SettingsData.difficulty.value) }
 
     val attemptsData = SettingData(SettingType.ATTEMPTS, attempts, 30) { attempts = it }
-    val nbBoatsData = SettingData(SettingType.NUMBER_BOATS, nbBoats, 10) { nbBoats = it }
     val difficultyData = SettingData(SettingType.DIFFICULTY, difficulty, 0) { difficulty = it }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -75,19 +73,6 @@ fun SettingsScreen(
                 }
             )
             Spacer(modifier = Modifier.height(10.dp))
-            SettingRow(
-                name = nbBoatsData.description,
-                value = nbBoatsData.settingValue,
-                maxAmount = nbBoatsData.maxAmount,
-                onValueChange = nbBoatsData.onValueChange,
-                onError = { msg ->
-                    if (!showError) {
-                        errorMessage = msg
-                        showError = true
-                    }
-                }
-            )
-            Spacer(modifier = Modifier.height(10.dp))
             SettingRowDifficulty(
                 name = difficultyData.description,
                 value = difficultyData.settingValue,
@@ -100,7 +85,6 @@ fun SettingsScreen(
             ArcadeButton("Apply Settings") {
                 SettingsData.applySettings(
                     attemptsSet = attempts,
-                    nbBoatsSet = nbBoats,
                     difficultySet = difficulty
                 )
                 onBackButtonClick()

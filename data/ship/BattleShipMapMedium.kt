@@ -1,15 +1,16 @@
 package com.mario.battleship.data.ship
 
-import com.mario.battleship.ui.settings.Difficulty
-import kotlin.random.Random
+import android.util.Log
+import com.mario.battleship.ui.battlegrounds.Cell
 
 class BattleShipMapMedium(
-    override val nbBoats: Int,
-    override var boatsSunk: Int,
+    override var nbBoats: Int = 4,
+    override var boatsGenerated: Int = 0,
     override val gridSize: Int = 30,
-    override var attempts: Int
+    override var attempts: Int,
+    override var matrix: Array<IntArray> = Array(5) { IntArray(6) }
 ) : IBattleShipMap {
-    private val boatCoordinates = mutableListOf<BoatStatus>()
+    private var boatCoordinates = mutableListOf<BoatStatus>()
     override fun getBoatCoordinates(): List<BoatStatus> = boatCoordinates
 
     init {
@@ -17,32 +18,19 @@ class BattleShipMapMedium(
     }
 
     override fun generateMap() {
-        val used = mutableSetOf<Int>()
-        val rows = 5
-        val cols = 6
-        val matrix = Array(rows) { DoubleArray(cols) }
-        val boatType = BoatType.HORIZONTAL
-
-        while (used.size < nbBoats) {
-            val tile = Random.nextInt(1, 31)
-            used.add(tile)
-        }
-
         boatCoordinates.clear()
-        used.forEach { value ->
-            boatCoordinates.add(BoatStatus(value)) // example
+        matrix = Array(5) { IntArray(6) }
+        for (i in 1..nbBoats) {
+            val boatStatus = generateBoat(Cell(3, 4))
+            if (boatStatus != null) {
+                boatCoordinates.add(boatStatus)
+            }
         }
-        boatsSunk = 0
+        Log.d("Nb","Nb boats: $nbBoats")
+        boatsGenerated = boatCoordinates.size
+        Log.d("Nb","Nb boats generated: $boatsGenerated")
     }
 
-    private fun getRandomBoat(): BoatType {
-        val tile = Random.nextInt(1, 4)
-        return when(tile) {
-            1 -> BoatType.HORIZONTAL
-            2 -> BoatType.VERTICAL
-            else -> BoatType.SQUARE
-        }
-    }
 
     enum class BoatType {
         HORIZONTAL,

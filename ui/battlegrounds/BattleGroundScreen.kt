@@ -1,5 +1,7 @@
 package com.mario.battleship.ui.battlegrounds
 
+import android.util.Log
+import android.widget.Space
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -46,7 +49,6 @@ import com.mario.battleship.data.ship.IBattleShipMap
 import com.mario.battleship.ui.settings.Difficulty
 import com.mario.battleship.ui.settings.SettingsData
 import com.mario.battleship.ui.settings.SettingsData.attempts
-import com.mario.battleship.ui.settings.SettingsData.numberBoats
 import com.mario.battleship.ui.theme.BattleshipTheme
 import com.mario.battleship.ui.theme.errorContainerLightMediumContrast
 import com.mario.battleship.ui.theme.inversePrimaryDarkMediumContrast
@@ -54,25 +56,21 @@ import com.mario.battleship.ui.theme.inversePrimaryLight
 import com.mario.battleship.ui.theme.inverseSurfaceLight
 import com.mario.battleship.ui.theme.scrimLight
 
+data class Cell(val row: Int, val col: Int)
+
 @Composable
 fun BattleGroundScreen(onBack: () -> Unit) {
     val battleShipMap = when (SettingsData.difficulty.value) {
         Difficulty.EASY -> {
             BattleShipMapEasy(
-                nbBoats = numberBoats.value,
-                boatsSunk = 0,
                 attempts = attempts.value
             )
         }
         Difficulty.MEDIUM -> BattleShipMapMedium(
-            nbBoats = numberBoats.value,
-            boatsSunk = 0,
             attempts = attempts.value
         )
         Difficulty.HARD -> {
             BattleShipMapHard(
-                nbBoats = numberBoats.value,
-                boatsSunk = 0,
                 attempts = attempts.value
             )
         }
@@ -86,11 +84,11 @@ fun AutoSquareGrid(
     battleShipMap: IBattleShipMap,
     onBack: () -> Unit
 ) {
-    var boatCoordinates by remember { mutableStateOf(battleShipMap.getBoatCoordinates())  }
+    var map by remember { mutableStateOf(battleShipMap.matrix)  }
     var attempts by remember { mutableIntStateOf(battleShipMap.attempts) }
     var victory by remember { mutableStateOf(false) }
     var defeat by remember { mutableStateOf(false) }
-    val globalCoordinates = remember {
+    val mapCoordinates = remember {
         mutableStateListOf<Int>().apply {
             repeat(battleShipMap.gridSize) { add(0) }
         }
@@ -112,38 +110,31 @@ fun AutoSquareGrid(
 
             else -> MapGrid(
                 modifier = Modifier.weight(0.8f),
-                boatCoordinates = boatCoordinates,
-                globalCoordinates = globalCoordinates,
+                map = map,
                 battleShipMap = battleShipMap,
+                mapCoordinates = mapCoordinates,
+                gameVictory = { victory = true },
                 decreaseAttempts = {
                     attempts--
                     if (attempts == 0) defeat = true
-                },
-            ) { updatedList ->
-                victory = battleShipMap.validateVictory()
-                boatCoordinates = updatedList
-            }
+                }
+            )
         }
 
         Controls(
             Modifier.weight(0.2f),
             battleShipMap = battleShipMap,
-            boatCoordinates = boatCoordinates,
-            mapCoordinates = {
-                attempts = battleShipMap.attempts
-                globalCoordinates.replaceAll { 0 }
-           },
             attempts = attempts,
             resetGame = {
                 battleShipMap.generateMap()
                 attempts = battleShipMap.attempts
-                globalCoordinates.replaceAll { 0 }
+                mapCoordinates.replaceAll { 0 }
+                map = battleShipMap.matrix
                 victory = false
                 defeat = false
             },
             onBack = onBack
         ) { updatedList ->
-            boatCoordinates = updatedList
         }
     }
 }
@@ -151,12 +142,14 @@ fun AutoSquareGrid(
 @Composable
 private fun MapGrid(
     modifier: Modifier,
-    boatCoordinates: List<BoatStatus>,
-    globalCoordinates: SnapshotStateList<Int>,
+    map: Array<IntArray>,
     battleShipMap: IBattleShipMap,
+    mapCoordinates: SnapshotStateList<Int>,
     decreaseAttempts: () -> Unit,
-    updateBoatCoordinates: (List<BoatStatus>) -> Unit
+    gameVictory: () -> Unit
 ) {
+    var boatCoordinates by remember { mutableStateOf(battleShipMap.getBoatCoordinates()) }
+
     LazyVerticalGrid(
         modifier = modifier,
         columns = GridCells.Adaptive(minSize = 60.dp),
@@ -164,21 +157,31 @@ private fun MapGrid(
         verticalArrangement = Arrangement.Center
     ) {
         items(battleShipMap.gridSize) { index ->
-            if (battleShipMap.validateBoatCoordinate(index, boatCoordinates)) {
-                BoatSquare(R.drawable.boat_simple)
+            val cols = map.firstOrNull()?.size ?: 0
+            val gridCords = Cell(index / cols, index % cols)
+            val mapValue = map[gridCords.row][gridCords.col]
+
+            if (battleShipMap.isCoordinateSunken(gridCords, boatCoordinates)) {
+                BoatSquare(getDrawableResource(mapValue))
             } else {
                 SquareItem(
                     coordinate = index,
-                    boatCoordinates = boatCoordinates,
-                    mapCoordinates = globalCoordinates,
-                    hitWaterOnChange = {
-                        if (globalCoordinates[index] != 1)  {
-                            decreaseAttempts()
+                    mapCoordinates = mapCoordinates,
+                    mapValue = mapValue,
+                    sunkBoat = {
+                       boatCoordinates = sinkBoatCoordinate(
+                            boats = boatCoordinates,
+                            hitCell = gridCords
+                        )
+                        if (boatCoordinates.all { it.sunken }) {
+                            gameVictory()
                         }
-                        globalCoordinates[index] = 1
+                        Log.d("", "Mario: New value: $boatCoordinates")
                     },
-                    battleShipMap = battleShipMap,
-                    updateBoatCoordinates = updateBoatCoordinates
+                    hitWaterOnChange = {
+                        mapCoordinates[index] = 1
+                        decreaseAttempts()
+                    },
                 )
             }
         }
@@ -211,11 +214,10 @@ fun FinishedGame(modifier: Modifier, containerColor: Color, text: String) {
 @Composable
 fun SquareItem(
     coordinate: Int,
-    boatCoordinates: List<BoatStatus>,
     mapCoordinates: SnapshotStateList<Int>,
-    battleShipMap: IBattleShipMap,
+    mapValue: Int,
     hitWaterOnChange: () -> Unit,
-    updateBoatCoordinates: (List<BoatStatus>) -> Unit,
+    sunkBoat: () -> Unit
 ) {
     val color = if (mapCoordinates[coordinate] == 1) { inversePrimaryLight } else { inverseSurfaceLight }
 
@@ -225,12 +227,10 @@ fun SquareItem(
             .padding(4.dp)
             .background(color, RoundedCornerShape(8.dp))
             .clickable {
-                if (!battleShipMap.sunkShip(
-                        coordinate = coordinate,
-                        boatCoordinates,
-                        updateBoatCoordinates
-                    )
-                ) {
+                if (mapValue != 0) {
+                    Log.d("", "Mario: New value: ${mapValue}")
+                    sunkBoat()
+                } else {
                     hitWaterOnChange()
                 }
             },
@@ -262,29 +262,28 @@ fun BoatSquare(
 fun Controls(
     modifier: Modifier,
     battleShipMap: IBattleShipMap,
-    boatCoordinates: List<BoatStatus>,
     attempts: Int,
     onBack: () -> Unit,
     resetGame: () -> Unit,
-    mapCoordinates: () -> Unit,
-    updateBoatCoordinates: (List<BoatStatus>) -> Unit,
+    updateBoatCoordinates: (List<BoatStatus>) -> Unit
 ) {
     Column(modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally
         ) {
         Text(
-            text = "Number Of Active Boats: ${battleShipMap.nbBoats - battleShipMap.boatsSunk}",
+            text = "Number Of Active Boats: ${battleShipMap.boatsGenerated}",
             style = MaterialTheme.typography.labelLarge
         )
         Text(
             text = "Number Of Remaining Shots: $attempts",
             style = MaterialTheme.typography.labelLarge
         )
+        Spacer(modifier = Modifier.height(10.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center
         ) {
-            Button(onClick = { updateBoatCoordinates(boatCoordinates.map { it.copy(sunken = true) }) }) {
+            Button(onClick = {}) {
                 Text("Give Up")
             }
             Spacer(modifier = Modifier.width(5.dp))
@@ -308,8 +307,44 @@ fun Controls(
             }
         }
     }
-
 }
+
+fun sinkBoatCoordinate(
+    boats: List<BoatStatus>,
+    hitCell: Cell
+): List<BoatStatus> {
+    return boats.map { boat ->
+        Log.d("", "Sunken boat: $boat")
+        if (boat.coordinate.contains(hitCell)) {
+
+            val updatedSunkenCoordinates = boat.sunkenCoordinates.map { pair ->
+                if (pair.first == hitCell) pair.first to 1 else pair
+            }.toMutableList()
+
+            Log.d("", "Sunken boat: $updatedSunkenCoordinates")
+
+            boat.copy(
+                sunkenCoordinates = updatedSunkenCoordinates,
+                sunken = updatedSunkenCoordinates.all { it.second == 1 }
+            )
+        } else {
+            boat
+        }
+    }
+}
+
+
+private fun getDrawableResource(value: Int): Int {
+    return when (value) {
+        1 -> R.drawable.boat_horizontal_left
+        2 -> R.drawable.boat_horizontal_connector
+        3 -> R.drawable.boat_horizontal_right
+        4 -> R.drawable.boat_vertical_top
+        5 -> R.drawable.boat_vertical_connector
+        else -> R.drawable.boat_vertical_bottom
+    }
+}
+
 
 @Preview(showBackground = true)
 @Composable

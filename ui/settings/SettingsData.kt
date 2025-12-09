@@ -19,12 +19,10 @@ data class Setting<T>(
 
 object SettingsData {
     val attempts = Setting(SettingType.ATTEMPTS,10)
-    val numberBoats = Setting(SettingType.NUMBER_BOATS,10)
     val difficulty = Setting(SettingType.NUMBER_BOATS, Difficulty.MEDIUM)
 
-    fun applySettings(attemptsSet: Int, nbBoatsSet: Int, difficultySet: Difficulty) {
+    fun applySettings(attemptsSet: Int, difficultySet: Difficulty) {
         attempts.value = attemptsSet
-        numberBoats.value = nbBoatsSet
         difficulty.value = difficultySet
     }
 }
